@@ -1,5 +1,5 @@
 // Calculadora de Tarimas · @cybercadtm — funciona sin internet una vez abierta
-const CACHE = 'tarimas-v9';
+const CACHE = 'tarimas-v10';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 const CDN = [
   './vendor/jspdf-2.5.1.umd.min.js',
