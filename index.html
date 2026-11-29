@@ -126,6 +126,24 @@ td.n,th.n{text-align:right}
 .scanb:hover{border-color:var(--acc)}
 .scanb svg{width:20px;height:20px}
 .scanb.busy{opacity:.5;pointer-events:none}
+.stdbox{display:flex;gap:14px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;margin-bottom:10px;flex-wrap:wrap}
+.stdbox .t{flex:1;min-width:180px;font-size:13px;color:var(--mut);line-height:1.45}
+.stdbox .t b{color:var(--txt);font-family:'JetBrains Mono',monospace;font-size:15px}
+.stdbox svg{flex:none}
+.ctypes{display:flex;gap:6px;flex-wrap:wrap}
+.ctype{display:flex;align-items:center;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:4px 6px 4px 10px;font-size:12px}
+.ctype input{background:transparent;border:0;padding:2px;font-size:12px;width:auto;min-width:60px;font-family:Inter,sans-serif}
+.ctype button{background:none;border:0;color:var(--bad);cursor:pointer;font-size:13px}
+.pkrow{display:grid;grid-template-columns:1fr 132px;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+.pkrow h3{margin:0 0 8px;font-size:14px;color:var(--acc2)}
+.pkf{display:grid;grid-template-columns:repeat(4,1fr) 1.3fr;gap:6px}
+.pkf input,.pkf select{padding:7px;font-size:13px}
+.pkf label{font-size:10px;margin-bottom:2px}
+.pkrow .note{margin-top:6px;padding:7px;font-size:13px;font-family:Inter,sans-serif}
+.pkrow .tot{font-size:12px;color:var(--mut);margin-top:6px}
+.pkrow .tot b{color:var(--txt)}
+.pkpill{display:inline-block;font-size:11px;background:#173a40;color:var(--acc2);border-radius:10px;padding:2px 7px;margin:1px 2px 1px 0;white-space:nowrap}
+@media (max-width:560px){.pkrow{grid-template-columns:1fr}.pkf{grid-template-columns:repeat(2,1fr)}}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chips:empty{display:none}
 .chip{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:20px;padding:5px 10px;font-family:'JetBrains Mono',monospace;font-size:12px;cursor:pointer}
@@ -203,7 +221,8 @@ footer b{color:var(--acc2)}
         <div><label data-ic="truck">Delivery <small>(opcional)</small></label><input id="iDel" autocomplete="off" placeholder="—"></div>
         <div><label data-ic="barcode">HU <small>(opcional)</small></label><div class="inbtn"><input id="iHu" autocomplete="off" placeholder="—"><button type="button" class="scanb" data-scan="iHu" title="Escanear código"></button></div></div>
       </div>
-      <div class="row r2">
+      <div class="row r3">
+        <div><label data-ic="pallet">Contenedor</label><select id="iCtype"></select></div>
         <div><label data-ic="user">Paletizó</label><input id="iPal" list="names" autocomplete="off" placeholder="Nombre"></div>
         <div><label data-ic="cart">Surtió</label><input id="iPick" list="names" autocomplete="off" placeholder="Nombre"></div>
       </div>
@@ -241,6 +260,7 @@ footer b{color:var(--acc2)}
           <div><label>Cajas por cama</label><input id="fPerLayer" type="number" min="0" placeholder="opcional"></div>
           <div style="display:flex;align-items:flex-end"><button type="button" class="btn ghost" id="layersBtn" style="width:100%;justify-content:center">= Camas × cajas</button></div>
         </div>
+        <div class="stdbox" id="stdBox" hidden></div>
         <div class="btns"><button class="btn" type="submit" data-ic="plus">Agregar a la tarima</button></div>
         <div class="hint">Si el mismo número de parte y batch ya existe en la tarima, se suman las cajas. Con lector de código: escanea la parte, luego el batch y escribe las cajas; Enter agrega.</div>
       </form>
@@ -343,9 +363,22 @@ footer b{color:var(--acc2)}
       <input id="cPart" placeholder="No. de parte" autocomplete="off"><input id="cDesc" placeholder="Descripción (opcional)" autocomplete="off">
       <input id="cPpb" type="number" min="0" placeholder="Pzas/caja"><button class="btn sm" id="cAdd" data-ic="plus"></button>
     </div>
+    <label style="margin-top:4px">Tipos de contenedor</label>
+    <div class="ctypes" id="ctypeList"></div>
+    <div class="inbtn" style="margin:6px 0 14px"><input id="ctypeNew" placeholder="Nuevo tipo (ej. Tarima 48×40, Gaylord, Tote)" autocomplete="off"><button type="button" class="scanb" id="ctypeAdd" title="Agregar tipo">+</button></div>
     <input id="cSearch" placeholder="Buscar…" autocomplete="off" style="margin-bottom:6px">
-    <table class="eitems"><thead><tr><th>No. de parte</th><th>Descripción</th><th class="n">Pzas/caja</th><th class="n">Usos</th><th></th></tr></thead><tbody id="cBody"></tbody></table>
+    <table class="eitems"><thead><tr><th>No. de parte</th><th>Descripción</th><th class="n">Pzas/caja</th><th>Empaque</th><th class="n">Usos</th><th></th></tr></thead><tbody id="cBody"></tbody></table>
     <div class="btns" style="margin-top:12px"><button class="btn" id="cClose">Listo</button></div>
+  </div>
+</div>
+
+<!-- Modal estándar de empaque por parte -->
+<div class="modal" id="packModal" style="z-index:25">
+  <div class="card" style="max-width:720px;max-height:92vh;overflow:auto">
+    <h2 data-ic="layers"><span id="pkTitle">Empaque</span></h2>
+    <div class="hint" style="margin:-4px 0 12px">Cuántas van y cómo se acomodan en cada tipo de contenedor. Por cama: <b>largo × ancho</b> y cuántas <b>camas</b> (niveles); si van a granel, solo el <b>Total</b>. Deja en blanco los contenedores que no usa esta parte.</div>
+    <div id="pkBody"></div>
+    <div class="btns" style="margin-top:12px"><button class="btn" id="pkSave">Guardar</button><button class="btn ghost" id="pkCancel">Cancelar</button></div>
   </div>
 </div>
 
@@ -409,15 +442,16 @@ state.settings = state.settings || { logo:null, company:'' };
 if (state.settings.batchLast == null) state.settings.batchLast = 5;
 if (!state.settings.fmtV2){ state.settings.fmt = 'cartaTk'; state.settings.fmtV2 = true; }
 state.parts = state.parts || {};
+if (!state.containers) state.containers = [{id:'c1',name:'Tarima'},{id:'c2',name:'Gaylord'},{id:'c3',name:'Tote'},{id:'c4',name:'Caja master'}];
 let warnedQuota = false;
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(state)); }
   catch(e){ if(!warnedQuota){ warnedQuota=true; toast('Memoria del navegador llena: borra fotos o tarimas viejas'); } }
 }
-function norm(p){ ['dest','delivery','hu','palletizer','picker'].forEach(f=>p[f]=p[f]||''); p.photos=p.photos||[]; return p; }
+function norm(p){ ['dest','delivery','hu','palletizer','picker','ctype'].forEach(f=>p[f]=p[f]||''); p.photos=p.photos||[]; return p; }
 function newPallet(){
   const id = 'TARIMA_' + state.seq; state.seq++;
-  return norm({ id, cap: state.cur ? state.cur.cap : 0, dest: state.cur ? state.cur.dest : '', delivery: state.cur ? state.cur.delivery : '', palletizer: state.cur ? state.cur.palletizer : '', picker: state.cur ? state.cur.picker : '', items: [], opened: new Date().toISOString() });
+  return norm({ id, cap: state.cur ? state.cur.cap : 0, dest: state.cur ? state.cur.dest : '', delivery: state.cur ? state.cur.delivery : '', ctype: state.cur ? state.cur.ctype : (state.containers[0]||{}).id || '', palletizer: state.cur ? state.cur.palletizer : '', picker: state.cur ? state.cur.picker : '', items: [], opened: new Date().toISOString() });
 }
 if (!state.cur) state.cur = newPallet();
 norm(state.cur); state.closed.forEach(norm);
@@ -749,10 +783,12 @@ function renderCatalog(){
   const q = $('cSearch').value.trim().toUpperCase();
   const list = Object.entries(state.parts).filter(([k,c])=>!q || k.includes(q) || (c.desc||'').toUpperCase().includes(q)).sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true}));
   $('cBody').innerHTML = list.length ? list.map(([k,c])=>`<tr><td>${esc(k)}</td><td><input data-cd="${esc(k)}" value="${esc(c.desc||'')}" placeholder="—"></td>
-    <td><input data-cp="${esc(k)}" type="number" min="0" value="${c.ppb||''}" placeholder="—" style="text-align:right"></td><td class="n">${c.uses||0}</td>
-    <td><button class="x" data-cdel="${esc(k)}" title="Borrar">✕</button></td></tr>`).join('') : `<tr><td colspan="5" class="empty">Sin partes guardadas.</td></tr>`;
+    <td><input data-cp="${esc(k)}" type="number" min="0" value="${c.ppb||''}" placeholder="—" style="text-align:right"></td>
+    <td>${packPills(k)}<button class="btn ghost sm" data-pk="${esc(k)}" type="button" style="padding:4px 8px;margin-top:2px">${c.packs&&Object.keys(c.packs).length?'Editar':'+ Definir'}</button></td><td class="n">${c.uses||0}</td>
+    <td><button class="x" data-cdel="${esc(k)}" title="Borrar">✕</button></td></tr>`).join('') : `<tr><td colspan="6" class="empty">Sin partes guardadas.</td></tr>`;
 }
-$('openCatalog').onclick = ()=>{ $('cSearch').value=''; renderCatalog(); $('catalog').classList.add('on'); };
+$('openCatalog').onclick = ()=>{ $('cSearch').value=''; renderCtypes(); renderCatalog(); $('catalog').classList.add('on'); };
+$('cBody').addEventListener('click', e=>{ const b = e.target.closest('[data-pk]'); if (b) openPack(b.dataset.pk); });
 $('cSearch').oninput = renderCatalog;
 $('cBody').addEventListener('input', e=>{
   const t = e.target;
@@ -774,6 +810,131 @@ $('cAdd').onclick = ()=>{
 };
 $('cClose').onclick = ()=>{ $('catalog').classList.remove('on'); renderParts(); };
 
+/* ---------- ESTÁNDARES DE EMPAQUE POR CONTENEDOR ---------- */
+const ctName = id => (state.containers.find(c=>c.id===id)||{}).name || '';
+function packOf(part, ctype){ const c = state.parts[part]; return c && c.packs && c.packs[ctype] || null; }
+function packTotal(pk){ return (pk.cols||0)*(pk.rows||0)*(pk.layers||0) || pk.total || 0; }
+const packGrid = pk => (pk.cols||0)*(pk.rows||0)*(pk.layers||0) > 0;
+function packText(pk, ppb){
+  const per = (pk.cols||0)*(pk.rows||0), tot = packTotal(pk), u = pk.unit==='piezas' ? 'pzas' : 'cajas';
+  let s = packGrid(pk) ? `${pk.cols}×${pk.rows} por cama · ${pk.layers} cama(s) = ${fmt(tot)} ${u}` : `${fmt(tot)} ${u} por contenedor`;
+  if (pk.unit!=='piezas' && ppb) s += ` (${fmt(tot*ppb)} pzas)`;
+  return s;
+}
+// Dibujo: vista de arriba (cama) + vista de lado (camas)
+function packSvg(pk, w=128, h=78){
+  if (!packGrid(pk)) return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-label="Contenedor a granel"><path d="M${w*.2} ${h*.2} L${w*.8} ${h*.2} L${w*.74} ${h*.82} L${w*.26} ${h*.82} Z" fill="#d9a066" stroke="#7a4f26"/><text x="${w/2}" y="${h*.58}" fill="#3a2410" font-size="13" font-weight="700" text-anchor="middle" font-family="Inter,sans-serif">${fmt(packTotal(pk))}</text><text x="${w/2}" y="${h-1}" fill="#8aa5ad" font-size="9" text-anchor="middle" font-family="Inter,sans-serif">a granel</text></svg>`;
+  const cols = Math.max(1, Math.min(12, pk.cols||1)), rows = Math.max(1, Math.min(12, pk.rows||1)), lay = Math.max(1, Math.min(14, pk.layers||1));
+  const tw = w*0.55, cell = Math.min((tw-4)/cols, (h-16)/rows), gw = cell*cols, gh = cell*rows, gx = 2, gy = (h-12-gh)/2;
+  let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-label="Acomodo ${pk.cols}×${pk.rows} por ${pk.layers} camas">`;
+  s += `<rect x="${gx-1}" y="${gy-1}" width="${gw+2}" height="${gh+2}" rx="2" fill="#8a5a2e"/>`;
+  for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) s += `<rect x="${gx+c*cell+.6}" y="${gy+r*cell+.6}" width="${cell-1.2}" height="${cell-1.2}" rx="1" fill="#d9a066" stroke="#7a4f26" stroke-width=".5"/>`;
+  s += `<text x="${gx+gw/2}" y="${h-1}" fill="#8aa5ad" font-size="9" text-anchor="middle" font-family="Inter,sans-serif">cama ${pk.cols||0}×${pk.rows||0}</text>`;
+  const sx = tw+10, sw = w-sx-2, base = h-14, lh = Math.min(7, (base-4)/lay);
+  s += `<rect x="${sx}" y="${base}" width="${sw}" height="3" fill="#8a5a2e"/>`;
+  for (let l=0;l<lay;l++) s += `<rect x="${sx+1}" y="${base-(l+1)*lh+.5}" width="${sw-2}" height="${lh-1}" rx="1" fill="${l%2?'#c98d55':'#d9a066'}"/>`;
+  s += `<text x="${sx+sw/2}" y="${h-1}" fill="#8aa5ad" font-size="9" text-anchor="middle" font-family="Inter,sans-serif">${pk.layers||0} camas</text>`;
+  return s + '</svg>';
+}
+function renderCtypeSelect(){
+  $('iCtype').innerHTML = '<option value="">— Sin especificar —</option>' + state.containers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('iCtype').value = state.cur.ctype || '';
+}
+$('iCtype').addEventListener('change', ()=>{ state.cur.ctype = $('iCtype').value; save(); renderStd(); });
+function renderStd(){
+  const part = $('fPart').value.trim().toUpperCase(), box = $('stdBox');
+  const c = state.parts[part]; const ct = state.cur.ctype;
+  if (!c || !ct){ box.hidden = true; return; }
+  const pk = packOf(part, ct);
+  if (!pk){ box.hidden = false; box.innerHTML = `<div class="t">Sin estándar de <b>${esc(ctName(ct))}</b> para ${esc(part)}.</div><button type="button" class="btn ghost sm" data-pkedit="${esc(part)}">Definir empaque</button>`; return; }
+  box.hidden = false;
+  box.innerHTML = `${packSvg(pk)}<div class="t">Estándar en <b>${esc(ctName(ct))}</b><br><b>${esc(packText(pk, c.ppb))}</b>${pk.note?`<br>${esc(pk.note)}`:''}</div>
+    <div class="btns"><button type="button" class="btn sm" id="useStd">Usar estándar</button><button type="button" class="btn ghost sm" data-pkedit="${esc(part)}">Editar</button></div>`;
+  $('useStd').onclick = ()=>{
+    if (pk.unit==='piezas'){ toast('Este estándar está en piezas'); return; }
+    const per = (pk.cols||0)*(pk.rows||0);
+    if (packGrid(pk)){ $('fLayers').value = pk.layers; $('fPerLayer').value = per; }
+    $('fQty').value = packTotal(pk);
+    if (!state.cur.cap){ state.cur.cap = packTotal(pk); save(); render(); }
+    toast(`Estándar: ${fmt(packTotal(pk))} cajas`); $('fQty').focus();
+  };
+}
+$('stdBox').addEventListener('click', e=>{ const b = e.target.closest('[data-pkedit]'); if (b) openPack(b.dataset.pkedit); });
+['input','change'].forEach(ev=> $('fPart').addEventListener(ev, renderStd));
+
+// Tipos de contenedor (en el catálogo)
+function renderCtypes(){
+  $('ctypeList').innerHTML = state.containers.map(c=>`<span class="ctype"><input data-ctn="${c.id}" value="${esc(c.name)}" size="${Math.max(6,c.name.length)}"><button data-ctdel="${c.id}" title="Quitar">✕</button></span>`).join('') || '<span class="hint">Sin tipos.</span>';
+}
+$('ctypeList').addEventListener('input', e=>{ const id = e.target.dataset.ctn; if(!id) return; const c = state.containers.find(x=>x.id===id); c.name = e.target.value.trim() || c.name; save(); renderCtypeSelect(); });
+$('ctypeList').addEventListener('click', async e=>{
+  const id = e.target.dataset.ctdel; if(!id) return;
+  $('catalog').classList.remove('on');
+  if (await ask(`¿Quitar el tipo "${ctName(id)}"? Se borran sus estándares de empaque.`)){
+    state.containers = state.containers.filter(c=>c.id!==id);
+    Object.values(state.parts).forEach(c=>{ if (c.packs) delete c.packs[id]; });
+    if (state.cur.ctype===id) state.cur.ctype='';
+    save(); renderCtypeSelect(); renderStd();
+  }
+  renderCtypes(); renderCatalog(); $('catalog').classList.add('on');
+});
+$('ctypeAdd').onclick = ()=>{
+  const n = $('ctypeNew').value.trim(); if(!n) return toast('Escribe el nombre del contenedor');
+  state.containers.push({id:'c'+Date.now().toString(36), name:n}); $('ctypeNew').value='';
+  save(); renderCtypes(); renderCtypeSelect(); renderCatalog();
+};
+
+// Editor de empaque por parte
+let pkPart = null;
+function pkRowHtml(ct, pk){
+  pk = pk || {};
+  return `<div class="pkrow" data-ct="${ct.id}">
+    <div><h3>${esc(ct.name)}</h3>
+      <div class="pkf">
+        <div><label>Largo</label><input type="number" min="0" data-f="cols" value="${pk.cols||''}" placeholder="—"></div>
+        <div><label>Ancho</label><input type="number" min="0" data-f="rows" value="${pk.rows||''}" placeholder="—"></div>
+        <div><label>Camas</label><input type="number" min="0" data-f="layers" value="${pk.layers||''}" placeholder="—"></div>
+        <div><label>o Total</label><input type="number" min="0" data-f="total" value="${pk.total||''}" placeholder="a granel"></div>
+        <div><label>Unidad</label><select data-f="unit"><option value="cajas"${pk.unit!=='piezas'?' selected':''}>Cajas</option><option value="piezas"${pk.unit==='piezas'?' selected':''}>Piezas</option></select></div>
+      </div>
+      <input class="note" data-f="note" value="${esc(pk.note||'')}" placeholder="Cómo van acomodadas (ej. etiqueta hacia afuera, camas cruzadas, con separador)">
+      <div class="tot"></div>
+    </div>
+    <div class="pkdraw"></div>
+  </div>`;
+}
+function readPkRow(row){
+  const g = f => row.querySelector(`[data-f="${f}"]`).value;
+  const pk = { cols: parseInt(g('cols'),10)||0, rows: parseInt(g('rows'),10)||0, layers: parseInt(g('layers'),10)||0, total: parseInt(g('total'),10)||0, unit: g('unit'), note: g('note').trim() };
+  if (packGrid(pk)) pk.total = 0;
+  return pk;
+}
+function updPkRow(row){
+  const pk = readPkRow(row), tot = packTotal(pk), ppb = (state.parts[pkPart]||{}).ppb;
+  row.querySelector('.tot').innerHTML = tot ? `Total: <b>${esc(packText(pk, ppb))}</b>` : 'Sin definir';
+  row.querySelector('.pkdraw').innerHTML = tot ? packSvg(pk, 132, 84) : '';
+}
+function openPack(part){
+  pkPart = part; const c = state.parts[part]; if(!c) return;
+  if (!state.containers.length) return toast('Primero agrega tipos de contenedor en el catálogo');
+  $('pkTitle').textContent = 'Empaque · ' + part + (c.desc ? ' · '+c.desc : '');
+  $('pkBody').innerHTML = state.containers.map(ct=>pkRowHtml(ct, c.packs && c.packs[ct.id])).join('');
+  $('pkBody').querySelectorAll('.pkrow').forEach(updPkRow);
+  $('packModal').classList.add('on');
+}
+$('pkBody').addEventListener('input', e=>{ const row = e.target.closest('.pkrow'); if (row) updPkRow(row); });
+$('pkBody').addEventListener('change', e=>{ const row = e.target.closest('.pkrow'); if (row) updPkRow(row); });
+$('pkCancel').onclick = ()=> $('packModal').classList.remove('on');
+$('pkSave').onclick = ()=>{
+  const c = state.parts[pkPart]; c.packs = {};
+  $('pkBody').querySelectorAll('.pkrow').forEach(row=>{ const pk = readPkRow(row); if (packTotal(pk)) c.packs[row.dataset.ct] = pk; });
+  save(); $('packModal').classList.remove('on'); renderCatalog(); renderStd(); render(); toast('Empaque guardado');
+};
+function packPills(part){
+  const c = state.parts[part]; if (!c || !c.packs) return '';
+  return state.containers.filter(ct=>c.packs[ct.id]).map(ct=>{ const pk = c.packs[ct.id]; return `<span class="pkpill">${esc(ct.name)}: ${fmt(packTotal(pk))}${pk.unit==='piezas'?' pz':' cj'}</span>`; }).join('');
+}
+
 /* ---------- TARIMA ---------- */
 function totals(p){
   const boxes = p.items.reduce((a,i)=>a+i.qty,0);
@@ -786,6 +947,7 @@ const FIELDS = [['iDest','dest'],['iDel','delivery'],['iHu','hu'],['iPal','palle
 function render(){
   const p = state.cur, t = totals(p);
   $('pid').textContent = p.id;
+  if ($('iCtype').value !== (p.ctype||'')) $('iCtype').value = p.ctype||'';
   FIELDS.forEach(([el,f])=>{ if(document.activeElement.id!==el) $(el).value = p[f]||''; });
   $('sBoxes').textContent = fmt(t.boxes); $('sParts').textContent = t.parts; $('sBatches').textContent = t.batches; $('sPcs').textContent = t.pcs ? fmt(t.pcs) : '—';
   const bar = $('bar'); bar.className='bar';
@@ -821,6 +983,7 @@ $('addForm').onsubmit = e=>{
   if (!part || !batch || !(qty>0)) return toast('Completa parte, batch y cajas');
   const ex = state.cur.items.find(i=>i.part===part && i.batch===batch);
   learnPart(part, ppb, batch); renderParts();
+  { const pk = packOf(part, state.cur.ctype); if (pk && !state.cur.cap && pk.unit!=='piezas') state.cur.cap = packTotal(pk); }
   if (ex){ ex.qty += qty; if(ppb) ex.ppb = ppb; toast(`Sumado: ${part} / ${batch} → ${ex.qty} cajas`); }
   else { state.cur.items.push({part,batch,qty,ppb}); toast(`Agregado: ${qty} cajas`); }
   $('fQty').value=''; $('fBatch').value=''; $('fBatch').placeholder='Último: '+batch; $('fBatch').focus();
@@ -853,7 +1016,7 @@ $('iDest').addEventListener('change', async ()=>{
     const t = new Date().toISOString(); idx.forEach(k=>{ const p=state.closed[k]; p.destClosedAt = t; if(!p.delClosedAt) p.delClosedAt = t; }); resetNumbering(); render(); toast(`Destino ${old} cerrado`);
   }
 });
-function meta(p){ return [p.dest&&('Destino: '+p.dest), p.delivery&&('Delivery: '+p.delivery), p.hu&&('HU: '+p.hu), p.palletizer&&('Paletizó: '+p.palletizer), p.picker&&('Surtió: '+p.picker)].filter(Boolean); }
+function meta(p){ return [p.ctype&&('Contenedor: '+ctName(p.ctype)), p.dest&&('Destino: '+p.dest), p.delivery&&('Delivery: '+p.delivery), p.hu&&('HU: '+p.hu), p.palletizer&&('Paletizó: '+p.palletizer), p.picker&&('Surtió: '+p.picker)].filter(Boolean); }
 
 /* modal tarima */
 function openModal(mode){
@@ -1219,7 +1382,7 @@ function ticketKit(doc, W, logoSrc){
     drawPallet(p, ox, oy){
       setO(ox); doc.setTextColor(0); const t = totals(p);
       let y = head('HOJA DE TARIMA', p.id, p.closedAt ? 'Cerrada '+dtS(p.closedAt) : 'En proceso '+dtS(), oy);
-      y = kv(y, [['Destino',p.dest],['Delivery',p.delivery],['HU',p.hu],['Paletizó',p.palletizer],['Surtió',p.picker]]);
+      y = kv(y, [['Contenedor',ctName(p.ctype)],['Destino',p.dest],['Delivery',p.delivery],['HU',p.hu],['Paletizó',p.palletizer],['Surtió',p.picker]]);
       F(7,true); doc.text('NO. DE PARTE / BATCH', L, y+2); doc.text('CAJAS', R, y+2, {align:'right'}); y += 4;
       p.items.forEach((i,n)=>{
         F(10,true); const ql = fmt(i.qty), qw = doc.getTextWidth(ql);
@@ -1227,6 +1390,7 @@ function ticketKit(doc, W, logoSrc){
         pl.forEach((ln,k)=>doc.text(ln, L, y+3.5+k*4.2*s)); y += pl.length*4.2*s;
         const desc = state.parts[i.part] && state.parts[i.part].desc;
         if (desc){ F(7); wrap(desc, CW).forEach(ln=>{ doc.text(ln, L, y+2.8); y += 3.2*s; }); }
+        { const pk = packOf(i.part, p.ctype); if (pk){ F(7); wrap('Estándar: '+packText(pk, i.ppb)+(pk.note?' - '+pk.note:''), CW).forEach(ln=>{ doc.text(ln, L, y+2.8); y += 3.2*s; }); y += .3; } }
         F(8.5); doc.text('Batch: '+T(i.batch), L, y+3.3);
         if (i.ppb) doc.text(`${fmt(i.ppb)} pz/cj = ${fmt(i.qty*i.ppb)} pz`, R, y+3.3, {align:'right'});
         y += 4.4*s;
@@ -1518,7 +1682,7 @@ if (!inClaudeView && 'serviceWorker' in navigator && (location.protocol === 'htt
   };
 }
 
-renderHeader(); renderParts(); render(); show();
+renderHeader(); renderParts(); renderCtypeSelect(); render(); renderStd(); show();
 </script>
 </body>
 </html>
