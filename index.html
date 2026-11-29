@@ -154,6 +154,19 @@ td.n,th.n{text-align:right}
 .ldfill{display:flex;align-items:flex-end;font-size:14px;color:var(--mut);line-height:1.5}
 .ldfill b{color:var(--txt)}
 .ldadv summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:4px}
+.ldh3{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--acc2);margin:18px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+.cbeq{display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;color:var(--txt);margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:5px 10px;font-size:12px;cursor:pointer;user-select:none}
+.cbeq input{width:auto;padding:0;margin:0}
+.cbeq small{color:var(--acc2);font-family:'JetBrains Mono',monospace}
+.cbres{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.cbopt{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cbopt.best{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.cbopt .t{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px}
+.cbopt .t b{font-family:'JetBrains Mono',monospace}
+.cbopt .s{font-size:12px;color:var(--mut);margin-top:4px}
+.cbbar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:6px;background:#0a1215;gap:2px}
+.cbbar i{display:block;background:var(--acc);height:100%}
+.cbbar i.e{background:#24404a}
 .ldpill{display:inline-block;font-size:11px;background:#173a40;color:var(--acc2);border-radius:10px;padding:2px 8px;margin-left:4px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chips:empty{display:none}
@@ -283,9 +296,9 @@ footer b{color:var(--acc2)}
     </div>
 
     <div class="card closed" id="loadCard">
-      <h2 data-ic="truck">Carga en caja seca · ¿cuántas tarimas caben?</h2>
+      <h2 data-ic="truck">Carga en unidad · ¿cuántas tarimas caben?</h2>
       <div class="row r3">
-        <div><label>Equipo</label><select id="ldEq"></select></div>
+        <div><label>Unidad o contenedor</label><select id="ldEq"></select></div>
         <div><label>Tamaño de tarima</label><select id="ldPal">
           <option value="48x40">48 × 40 in (estándar)</option><option value="48x48">48 × 48 in</option><option value="42x42">42 × 42 in</option>
           <option value="48x45">48 × 45 in</option><option value="47.2x39.4">120 × 100 cm</option><option value="47.2x31.5">120 × 80 cm (Euro)</option><option value="custom">Otra medida</option></select></div>
@@ -304,13 +317,24 @@ footer b{color:var(--acc2)}
           <div><label>Peso por tarima (kg)</label><input id="ldKg" type="number" placeholder="opcional"></div>
           <div><label>Carga máxima (kg)</label><input id="ldMax" type="number" placeholder="opcional"></div>
         </div>
-        <div class="hint">Las medidas de cada equipo son aproximadas; mide la caja real y escríbelas aquí.</div>
+        <div class="hint">Las medidas de cada unidad son aproximadas; mide la real y escríbelas aquí.</div>
+        <div class="inbtn" style="margin-top:8px"><input id="ldNewName" placeholder="Guardar estas medidas como unidad nueva (ej. Caja 53' de Transportes X)" autocomplete="off"><button type="button" class="btn sm" id="ldSaveEq">Guardar</button></div>
+        <div id="ldCustomList" class="ctypes" style="margin-top:8px"></div>
       </details>
       <div class="ldres" id="ldRes"></div>
       <div class="row r2" style="margin-top:12px">
         <div><label>Comparar con</label><select id="ldFill"></select></div>
         <div id="ldFillTxt" class="ldfill"></div>
       </div>
+      <h3 class="ldh3">Combinar unidades para que quepa todo</h3>
+      <div class="row r3">
+        <div><label>Tarimas a enviar</label><input id="cbN" type="number" min="1" placeholder="Ej. 45"></div>
+        <div><label>Máximo de unidades</label><select id="cbMax"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></div>
+        <div><label>Prioridad</label><select id="cbPri"><option value="units">Menos unidades</option><option value="space">Menos lugares vacíos</option></select></div>
+      </div>
+      <label>Unidades disponibles</label>
+      <div class="ctypes" id="cbEq"></div>
+      <div id="cbRes" class="cbres"></div>
     </div>
 
     <div class="card closed">
@@ -982,13 +1006,26 @@ function packPills(part){
 const EQUIP = [
   {id:'53', name:"Caja seca 53'", L:632, W:100, H:108},
   {id:'48', name:"Caja seca 48'", L:570, W:100, H:108},
+  {id:'40v', name:"Caja seca 40'", L:474, W:98, H:108},
+  {id:'28', name:"Caja 28' (pup)", L:330, W:98, H:108},
+  {id:'full', name:"Full (2 cajas de 40')", L:474, W:98, H:108, mult:2},
+  {id:'r53', name:"Caja refrigerada 53'", L:620, W:98, H:102},
+  {id:'p53', name:"Plataforma 53'", L:636, W:102, H:102},
+  {id:'p48', name:"Plataforma 48'", L:576, W:102, H:102},
+  {id:'i53', name:"Contenedor 53' (intermodal)", L:628, W:98, H:109},
+  {id:'45hc', name:"Contenedor 45' High Cube", L:533, W:92, H:106},
   {id:'40hc', name:"Contenedor 40' High Cube", L:473.7, W:92.6, H:106.2},
   {id:'40', name:"Contenedor 40'", L:473.7, W:92.6, H:94.2},
   {id:'20', name:"Contenedor 20'", L:232.2, W:92.6, H:94.2},
+  {id:'box26', name:"Camión caja 26'", L:312, W:96, H:96},
   {id:'torton', name:'Torton (aprox. 8 m)', L:315, W:94.5, H:98},
   {id:'rabon', name:'Rabón (aprox. 6 m)', L:236, W:94.5, H:90},
+  {id:'van35', name:'Camioneta 3.5 t (aprox. 4.5 m)', L:177, W:83, H:85},
   {id:'custom', name:'Medidas propias', L:600, W:96, H:100}
 ];
+state.customEq = state.customEq || [];
+const allEq = () => EQUIP.filter(e=>e.id!=='custom').concat(state.customEq, EQUIP.filter(e=>e.id==='custom'));
+const eqById = id => allEq().find(e=>e.id===id) || EQUIP[0];
 state.load = Object.assign({eq:'53', pal:'48x40', mode:'best', L:632, W:100, H:108, PL:48, PW:40, PH:0, stack:0, kg:0, max:0, fill:''}, state.load||{});
 // Mejor acomodo: filas derechas (largo de la tarima a lo largo de la caja), volteadas y bloques "pinwheel" de 4
 function loadPlan(L, W, pl, pw, mode){
@@ -1012,10 +1049,11 @@ function loadCalc(){
   const plan = loadPlan(s.L, s.W, s.PL, s.PW, s.mode);
   let levels = 1, why = '';
   if (+s.stack){ if (s.PH > 0){ levels = Math.max(1, Math.min(2, Math.floor(s.H / s.PH))); if (levels<2) why = 'no alcanza la altura para doble estiba'; } else levels = 2; }
-  let total = plan.total * levels, byWeight = null;
+  const mult = eqById(s.eq).mult || 1;
+  let total = plan.total * levels * mult, byWeight = null;
   if (s.kg > 0 && s.max > 0){ byWeight = Math.floor(s.max / s.kg); if (byWeight < total){ total = byWeight; } }
   const straight = loadPlan(s.L, s.W, s.PL, s.PW, 'straight').total, turned = loadPlan(s.L, s.W, s.PL, s.PW, 'turned').total;
-  return {plan, levels, total, byWeight, why, straight, turned};
+  return {plan, levels, total, byWeight, why, straight: straight*levels*mult, turned: turned*levels*mult, mult};
 }
 function loadSvg(plan, filled, levels){
   const sc = 1.15, pad = 6, Lp = plan.L*sc, Wp = plan.W*sc, w = Lp+pad*2+30, hh = Wp+pad*2+18;
@@ -1058,16 +1096,18 @@ function renderLoad(){
   const pat = [k.plan.c?`${k.plan.c} bloque(s) cruzados de 4`:'', k.plan.b?`${k.plan.b} fila(s) volteadas de ${k.plan.nT}`:'', k.plan.a?`${k.plan.a} fila(s) derechas de ${k.plan.nS}`:''].filter(Boolean).join(' + ') || 'no cabe ninguna';
   const floorFree = Math.max(0, k.plan.L - k.plan.used);
   $('ldRes').innerHTML = `<div><div class="ldbig">${k.total}<small>tarimas</small></div></div>
-    <div class="ldsub grow">${esc(EQUIP.find(e=>e.id===s.eq).name)} · tarima ${s.PL}×${s.PW} in<br>
-      Piso: <b>${k.plan.total} lugares</b> (${esc(pat)})${k.levels>1?` · <b>doble estiba</b>`:''}${k.why?` · ${esc(k.why)}`:''}<br>
-      Derechas: <b>${k.straight}</b> · Volteadas: <b>${k.turned}</b> · Sobran ~${Math.floor(floorFree)} in al fondo${k.byWeight!=null&&k.byWeight<k.plan.total*k.levels?`<br>Limitado por peso a <b>${k.byWeight}</b> tarimas`:''}</div>
-    <div class="ldsvg">${loadSvg(k.plan, Math.min(filled, k.plan.total), k.levels)}</div>`;
+    <div class="ldsub grow">${esc(eqById(s.eq).name)}${eqById(s.eq).mult>1?` (${eqById(s.eq).mult} unidades)`:''} · tarima ${s.PL}×${s.PW} in<br>
+      Piso: <b>${k.plan.total} lugares${k.mult>1?` × ${k.mult} cajas`:''}</b> (${esc(pat)})${k.levels>1?` · <b>doble estiba</b>`:''}${k.why?` · ${esc(k.why)}`:''}<br>
+      Derechas: <b>${k.straight}</b> · Volteadas: <b>${k.turned}</b> · Sobran ~${Math.floor(floorFree)} in al fondo${k.byWeight!=null&&k.byWeight<k.plan.total*k.levels*k.mult?`<br>Limitado por peso a <b>${k.byWeight}</b> tarimas`:''}</div>
+    <div class="ldsvg">${Array.from({length:k.mult},(_,u)=>loadSvg(k.plan, Math.max(0, Math.min(filled - u*k.plan.total*k.levels, k.plan.total*k.levels)/k.levels|0), k.levels)).join('')}</div>`;
   if (sel){
     const cap = k.total || 1, cajas = Math.ceil(sel.count / cap), resto = cajas*cap - sel.count;
     $('ldFillTxt').innerHTML = sel.count <= cap
-      ? `<span><b>${sel.count}</b> de <b>${k.total}</b> lugares (${Math.round(sel.count/cap*100)}%) · faltan <b>${k.total-sel.count}</b> para llenar la caja</span>`
-      : `<span><b>${sel.count}</b> tarimas = <b>${cajas}</b> cajas; la última lleva ${sel.count-(cajas-1)*cap} (quedan ${resto} lugares)</span>`;
-  } else $('ldFillTxt').textContent = 'Elige un delivery o destino para ver cuánto llena la caja.';
+      ? `<span><b>${sel.count}</b> de <b>${k.total}</b> lugares (${Math.round(sel.count/cap*100)}%) · faltan <b>${k.total-sel.count}</b> para llenarla</span>`
+      : `<span><b>${sel.count}</b> tarimas = <b>${cajas}</b> unidades; la última lleva ${sel.count-(cajas-1)*cap} (quedan ${resto} lugares)</span>`;
+  } else $('ldFillTxt').textContent = 'Elige un delivery o destino para ver cuánto llena la unidad.';
+  if (sel && document.activeElement !== $('cbN') && (!$('cbN').value || $('cbN').dataset.auto==='1')){ $('cbN').value = sel.count; $('cbN').dataset.auto='1'; }
+  renderCombos();
   save();
 }
 function syncLoadInputs(){
@@ -1076,11 +1116,13 @@ function syncLoadInputs(){
   $('ldL').value = s.L; $('ldW').value = s.W; $('ldH').value = s.H; $('ldPL').value = s.PL; $('ldPW').value = s.PW;
   $('ldPH').value = s.PH || ''; $('ldStack').value = String(s.stack||0); $('ldKg').value = s.kg || ''; $('ldMax').value = s.max || '';
 }
-$('ldEq').innerHTML = EQUIP.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('');
-$('ldEq').onchange = ()=>{ const e = EQUIP.find(x=>x.id===$('ldEq').value); Object.assign(state.load, {eq:e.id, L:e.L, W:e.W, H:e.H}); syncLoadInputs(); renderLoad(); renderClosed(); };
+function fillEqSelect(){ $('ldEq').innerHTML = allEq().map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join(''); $('ldEq').value = state.load.eq; }
+fillEqSelect();
+$('ldEq').onchange = ()=>{ const e = eqById($('ldEq').value); Object.assign(state.load, {eq:e.id, L:e.L, W:e.W, H:e.H}); syncLoadInputs(); renderLoad(); renderClosed(); };
 $('ldPal').onchange = ()=>{ const v = $('ldPal').value; state.load.pal = v; if (v!=='custom'){ const [a,b] = v.split('x').map(Number); state.load.PL = a; state.load.PW = b; } syncLoadInputs(); renderLoad(); renderClosed(); };
 $('ldMode').onchange = ()=>{ state.load.mode = $('ldMode').value; renderLoad(); renderClosed(); };
-$('ldFill').onchange = ()=>{ state.load.fill = $('ldFill').value; renderLoad(); };
+$('ldFill').onchange = ()=>{ state.load.fill = $('ldFill').value; $('cbN').dataset.auto='1'; renderLoad(); };
+$('cbN').addEventListener('input', ()=>{ $('cbN').dataset.auto='0'; });
 [['ldL','L'],['ldW','W'],['ldH','H'],['ldPL','PL'],['ldPW','PW'],['ldPH','PH'],['ldKg','kg'],['ldMax','max']].forEach(([id,f])=>{
   $(id).addEventListener('input', ()=>{ const v = parseFloat($(id).value) || 0;
     if (['L','W','H'].includes(f)) state.load.eq = 'custom', $('ldEq').value = 'custom';
@@ -1089,8 +1131,70 @@ $('ldFill').onchange = ()=>{ state.load.fill = $('ldFill').value; renderLoad(); 
   $(id).addEventListener('change', renderClosed);
 });
 $('ldStack').onchange = ()=>{ state.load.stack = +$('ldStack').value; renderLoad(); renderClosed(); };
+// Capacidad de cada unidad con la tarima, estiba y peso elegidos
+function capOf(eq){
+  const s = state.load, plan = loadPlan(eq.L, eq.W, s.PL, s.PW, s.mode);
+  let lv = 1; if (+s.stack) lv = s.PH > 0 ? Math.max(1, Math.min(2, Math.floor(eq.H / s.PH))) : 2;
+  let c = plan.total * lv * (eq.mult||1);
+  if (s.kg > 0 && s.max > 0) c = Math.min(c, Math.floor(s.max / s.kg) * (eq.mult||1));
+  return c;
+}
+state.load.avail = state.load.avail || ['53','48','torton','rabon'];
+function renderCombos(){
+  const s = state.load;
+  $('cbEq').innerHTML = allEq().filter(e=>e.id!=='custom').map(e=>`<label class="cbeq"><input type="checkbox" data-cbe="${e.id}"${s.avail.includes(e.id)?' checked':''}>${esc(e.name)} <small>${capOf(e)}</small></label>`).join('');
+  const N = parseInt($('cbN').value,10) || 0;
+  if (!N){ $('cbRes').innerHTML = '<div class="hint">Escribe cuántas tarimas vas a mandar (o elige un delivery arriba).</div>'; return; }
+  const units = allEq().filter(e=>s.avail.includes(e.id)).map(e=>({e, cap:capOf(e)})).filter(u=>u.cap>0).sort((a,b)=>b.cap-a.cap);
+  if (!units.length){ $('cbRes').innerHTML = '<div class="hint">Marca al menos una unidad disponible.</div>'; return; }
+  const maxU = +$('cbMax').value, res = [];
+  // combinaciones con repetición (multiconjuntos) de hasta maxU unidades
+  (function rec(start, pick, cap){
+    if (pick.length && cap >= N){ res.push({pick: pick.slice(), cap}); return; }
+    if (pick.length >= maxU) return;
+    for (let i=start;i<units.length;i++){ pick.push(units[i]); rec(i, pick, cap + units[i].cap); pick.pop(); }
+  })(0, [], 0);
+  if (!res.length){
+    const big = units[0]; const need = Math.ceil(N / big.cap);
+    $('cbRes').innerHTML = `<div class="cbopt"><div class="t">No alcanza con ${maxU} unidades. Con la más grande (<b>${esc(big.e.name)}</b>, ${big.cap}) necesitas <b>${need}</b>.</div></div>`; return;
+  }
+  const pri = $('cbPri').value;
+  res.sort((a,b)=> pri==='units' ? (a.pick.length-b.pick.length) || (a.cap-b.cap) : (a.cap-b.cap) || (a.pick.length-b.pick.length));
+  const seen = new Set(), top = [];
+  for (const r of res){ const key = r.pick.map(u=>u.e.id).join('+'); if (!seen.has(key)){ seen.add(key); top.push(r); } if (top.length>=5) break; }
+  $('cbRes').innerHTML = top.map((r,i)=>{
+    // reparto: llenar primero las unidades grandes
+    let left = N; const parts = r.pick.map(u=>{ const q = Math.min(u.cap, left); left -= q; return {u, q}; });
+    const names = {}; r.pick.forEach(u=>names[u.e.name]=(names[u.e.name]||0)+1);
+    const label = Object.entries(names).map(([n,c])=>`${c} × ${esc(n)}`).join(' + ');
+    const empty = r.cap - N;
+    return `<div class="cbopt${i===0?' best':''}"><div class="t"><span>${i===0?'⭐ ':''}${label}</span><span><b>${r.cap}</b> lugares · ${empty} vacío(s)</span></div>
+      <div class="s">Reparto: ${parts.map(x=>`${esc(x.u.e.name)}: <b>${x.q}</b>/${x.u.cap}`).join(' · ')}</div>
+      <div class="cbbar">${parts.map(x=>`<i style="flex:${x.q}"></i>${x.u.cap-x.q?`<i class="e" style="flex:${x.u.cap-x.q}"></i>`:''}`).join('')}</div></div>`;
+  }).join('');
+}
+$('cbEq').addEventListener('change', e=>{ const id = e.target.dataset.cbe; if(!id) return; const a = state.load.avail; e.target.checked ? a.push(id) : a.splice(a.indexOf(id),1); save(); renderCombos(); });
+['cbN','cbMax','cbPri'].forEach(id=> $(id).addEventListener('input', renderCombos));
+$('cbMax').addEventListener('change', renderCombos); $('cbPri').addEventListener('change', renderCombos);
+// Unidades propias
+function renderCustomEq(){
+  $('ldCustomList').innerHTML = state.customEq.map(e=>`<span class="ctype">${esc(e.name)} · ${e.L}×${e.W}×${e.H} in<button data-cedel="${e.id}" title="Quitar">✕</button></span>`).join('');
+}
+$('ldSaveEq').onclick = ()=>{
+  const n = $('ldNewName').value.trim(); if (!n) return toast('Ponle nombre a la unidad');
+  const s = state.load, e = {id:'u'+Date.now().toString(36), name:n, L:s.L, W:s.W, H:s.H};
+  state.customEq.push(e); state.load.eq = e.id; state.load.avail.push(e.id); $('ldNewName').value='';
+  fillEqSelect(); renderCustomEq(); renderLoad(); toast('Unidad guardada');
+};
+$('ldCustomList').addEventListener('click', async e=>{
+  const id = e.target.dataset.cedel; if(!id) return;
+  if (!(await ask('¿Quitar esta unidad guardada?'))) return;
+  state.customEq = state.customEq.filter(x=>x.id!==id); state.load.avail = state.load.avail.filter(x=>x!==id);
+  if (state.load.eq===id) state.load.eq = '53';
+  fillEqSelect(); renderCustomEq(); syncLoadInputs(); renderLoad();
+});
 function loadPill(n){ const k = ldCache || loadCalc(); if (!k.total) return ''; const cajas = Math.ceil(n/k.total);
-  return `<span class="ldpill">${n<=k.total ? `${n}/${k.total} en ${esc(EQUIP.find(e=>e.id===state.load.eq).name)}` : `${cajas} cajas`}</span>`; }
+  return `<span class="ldpill">${n<=k.total ? `${n}/${k.total} en ${esc(eqById(state.load.eq).name)}` : `${cajas} unidades`}</span>`; }
 
 /* ---------- TARIMA ---------- */
 function totals(p){
@@ -1840,7 +1944,7 @@ if (!inClaudeView && 'serviceWorker' in navigator && (location.protocol === 'htt
   };
 }
 
-renderHeader(); renderParts(); renderCtypeSelect(); syncLoadInputs(); render(); renderStd(); show();
+renderHeader(); renderParts(); renderCtypeSelect(); syncLoadInputs(); renderCustomEq(); render(); renderStd(); show();
 </script>
 </body>
 </html>
