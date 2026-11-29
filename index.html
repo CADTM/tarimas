@@ -144,6 +144,17 @@ td.n,th.n{text-align:right}
 .pkrow .tot b{color:var(--txt)}
 .pkpill{display:inline-block;font-size:11px;background:#173a40;color:var(--acc2);border-radius:10px;padding:2px 7px;margin:1px 2px 1px 0;white-space:nowrap}
 @media (max-width:560px){.pkrow{grid-template-columns:1fr}.pkf{grid-template-columns:repeat(2,1fr)}}
+.ldres{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.ldbig{font-family:'JetBrains Mono',monospace;font-size:46px;font-weight:700;color:var(--acc2);line-height:1}
+.ldbig small{font-size:16px;color:var(--mut);font-family:Inter,sans-serif;font-weight:600;margin-left:6px}
+.ldsub{font-size:13px;color:var(--mut);line-height:1.5}
+.ldsub b{color:var(--txt)}
+.ldsvg{width:100%;margin-top:10px;background:#0a1215;border:1px solid var(--line);border-radius:10px;padding:8px}
+.ldsvg svg{width:100%;height:auto;display:block}
+.ldfill{display:flex;align-items:flex-end;font-size:14px;color:var(--mut);line-height:1.5}
+.ldfill b{color:var(--txt)}
+.ldadv summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:4px}
+.ldpill{display:inline-block;font-size:11px;background:#173a40;color:var(--acc2);border-radius:10px;padding:2px 8px;margin-left:4px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chips:empty{display:none}
 .chip{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:20px;padding:5px 10px;font-family:'JetBrains Mono',monospace;font-size:12px;cursor:pointer}
@@ -269,6 +280,37 @@ footer b{color:var(--acc2)}
         <thead><tr><th>#</th><th>No. de parte</th><th>Batch</th><th class="n">Cajas</th><th class="n">Pzas</th><th></th></tr></thead>
         <tbody id="tbody"></tbody>
       </table>
+    </div>
+
+    <div class="card closed" id="loadCard">
+      <h2 data-ic="truck">Carga en caja seca · ¿cuántas tarimas caben?</h2>
+      <div class="row r3">
+        <div><label>Equipo</label><select id="ldEq"></select></div>
+        <div><label>Tamaño de tarima</label><select id="ldPal">
+          <option value="48x40">48 × 40 in (estándar)</option><option value="48x48">48 × 48 in</option><option value="42x42">42 × 42 in</option>
+          <option value="48x45">48 × 45 in</option><option value="47.2x39.4">120 × 100 cm</option><option value="47.2x31.5">120 × 80 cm (Euro)</option><option value="custom">Otra medida</option></select></div>
+        <div><label>Acomodo</label><select id="ldMode"><option value="best">El que más quepa</option><option value="straight">Solo derechas</option><option value="turned">Solo volteadas</option></select></div>
+      </div>
+      <details class="ldadv"><summary>Medidas, estiba y peso</summary>
+        <div class="row r4" style="margin-top:10px">
+          <div><label>Largo interior (in)</label><input id="ldL" type="number" step="0.1"></div>
+          <div><label>Ancho interior (in)</label><input id="ldW" type="number" step="0.1"></div>
+          <div><label>Alto interior (in)</label><input id="ldH" type="number" step="0.1"></div>
+          <div><label>Tarima largo × ancho (in)</label><div class="inbtn"><input id="ldPL" type="number" step="0.1"><input id="ldPW" type="number" step="0.1"></div></div>
+        </div>
+        <div class="row r4">
+          <div><label>Alto de tarima cargada (in)</label><input id="ldPH" type="number" step="0.1" placeholder="opcional"></div>
+          <div><label>¿Se pueden estibar?</label><select id="ldStack"><option value="0">No, un nivel</option><option value="1">Sí, doble estiba</option></select></div>
+          <div><label>Peso por tarima (kg)</label><input id="ldKg" type="number" placeholder="opcional"></div>
+          <div><label>Carga máxima (kg)</label><input id="ldMax" type="number" placeholder="opcional"></div>
+        </div>
+        <div class="hint">Las medidas de cada equipo son aproximadas; mide la caja real y escríbelas aquí.</div>
+      </details>
+      <div class="ldres" id="ldRes"></div>
+      <div class="row r2" style="margin-top:12px">
+        <div><label>Comparar con</label><select id="ldFill"></select></div>
+        <div id="ldFillTxt" class="ldfill"></div>
+      </div>
     </div>
 
     <div class="card closed">
@@ -935,6 +977,121 @@ function packPills(part){
   return state.containers.filter(ct=>c.packs[ct.id]).map(ct=>{ const pk = c.packs[ct.id]; return `<span class="pkpill">${esc(ct.name)}: ${fmt(packTotal(pk))}${pk.unit==='piezas'?' pz':' cj'}</span>`; }).join('');
 }
 
+/* ---------- CARGA EN CAJA SECA / CONTENEDOR ---------- */
+// Medidas interiores aproximadas en pulgadas (largo, ancho, alto)
+const EQUIP = [
+  {id:'53', name:"Caja seca 53'", L:632, W:100, H:108},
+  {id:'48', name:"Caja seca 48'", L:570, W:100, H:108},
+  {id:'40hc', name:"Contenedor 40' High Cube", L:473.7, W:92.6, H:106.2},
+  {id:'40', name:"Contenedor 40'", L:473.7, W:92.6, H:94.2},
+  {id:'20', name:"Contenedor 20'", L:232.2, W:92.6, H:94.2},
+  {id:'torton', name:'Torton (aprox. 8 m)', L:315, W:94.5, H:98},
+  {id:'rabon', name:'Rabón (aprox. 6 m)', L:236, W:94.5, H:90},
+  {id:'custom', name:'Medidas propias', L:600, W:96, H:100}
+];
+state.load = Object.assign({eq:'53', pal:'48x40', mode:'best', L:632, W:100, H:108, PL:48, PW:40, PH:0, stack:0, kg:0, max:0, fill:''}, state.load||{});
+// Mejor acomodo: filas derechas (largo de la tarima a lo largo de la caja), volteadas y bloques "pinwheel" de 4
+function loadPlan(L, W, pl, pw, mode){
+  const nS = Math.floor(W/pw), nT = Math.floor(W/pl), blk = pl+pw, canB = W >= blk && pl !== pw;
+  const cand = (a,b,c)=>({a,b,c,total:a*nS+b*nT+c*4, used:a*pl+b*pw+c*blk});
+  let best = cand(0,0,0);
+  const maxC = (mode==='best' && canB) ? Math.floor(L/blk) : 0;
+  for (let c=0;c<=maxC;c++){
+    const maxB = (mode!=='straight' && nT>0) ? Math.floor((L-c*blk)/pw) : 0;
+    for (let b=0;b<=maxB;b++){
+      const a = (mode!=='turned' && nS>0) ? Math.floor((L-c*blk-b*pw)/pl) : 0;
+      const k = cand(a,b,c);
+      if (k.total > best.total || (k.total===best.total && (k.c+k.b) < (best.c+best.b))) best = k;
+    }
+  }
+  best.nS = nS; best.nT = nT; best.L = L; best.W = W; best.pl = pl; best.pw = pw;
+  return best;
+}
+function loadCalc(){
+  const s = state.load;
+  const plan = loadPlan(s.L, s.W, s.PL, s.PW, s.mode);
+  let levels = 1, why = '';
+  if (+s.stack){ if (s.PH > 0){ levels = Math.max(1, Math.min(2, Math.floor(s.H / s.PH))); if (levels<2) why = 'no alcanza la altura para doble estiba'; } else levels = 2; }
+  let total = plan.total * levels, byWeight = null;
+  if (s.kg > 0 && s.max > 0){ byWeight = Math.floor(s.max / s.kg); if (byWeight < total){ total = byWeight; } }
+  const straight = loadPlan(s.L, s.W, s.PL, s.PW, 'straight').total, turned = loadPlan(s.L, s.W, s.PL, s.PW, 'turned').total;
+  return {plan, levels, total, byWeight, why, straight, turned};
+}
+function loadSvg(plan, filled, levels){
+  const sc = 1.15, pad = 6, Lp = plan.L*sc, Wp = plan.W*sc, w = Lp+pad*2+30, hh = Wp+pad*2+18;
+  let s = `<svg viewBox="0 0 ${w} ${hh}" aria-label="Acomodo de tarimas en la caja">`;
+  s += `<rect x="${pad}" y="${pad}" width="${Lp}" height="${Wp}" rx="4" fill="#132126" stroke="#3a5560" stroke-width="2"/>`;
+  s += `<rect x="${pad+Lp}" y="${pad+4}" width="6" height="${Wp-8}" fill="#3a5560"/><text x="${pad+Lp+10}" y="${pad+Wp/2}" fill="#8aa5ad" font-size="11" font-family="Inter,sans-serif" transform="rotate(90 ${pad+Lp+10} ${pad+Wp/2})" text-anchor="middle">puertas</text>`;
+  s += `<text x="${pad+4}" y="${hh-3}" fill="#8aa5ad" font-size="11" font-family="Inter,sans-serif">frente (nariz)</text>`;
+  let x = 0, n = 0;
+  const box = (bx, by, bw, bh)=>{ n++; const on = n <= filled;
+    s += `<rect x="${pad+bx*sc+1}" y="${pad+by*sc+1}" width="${bw*sc-2}" height="${bh*sc-2}" rx="3" fill="${on?'#00a3ad':'#1f343b'}" stroke="${on?'#3fd6c9':'#46636d'}" stroke-dasharray="${on?'':'4 3'}"/>`;
+    s += `<text x="${pad+(bx+bw/2)*sc}" y="${pad+(by+bh/2)*sc+5}" fill="${on?'#ffffff':'#8aa5ad'}" font-size="14" font-weight="700" text-anchor="middle" font-family="JetBrains Mono,monospace">${n}${levels>1?'<tspan font-size="9" dx="1">×2</tspan>':''}</text>`; };
+  const {pl, pw, nS, nT} = plan;
+  for (let i=0;i<plan.c;i++){ // bloques pinwheel de 4
+    box(x, 0, pl, pw); box(x+pl, 0, pw, pl); box(x, pw, pw, pl); box(x+pw, pl, pl, pw); x += pl+pw; }
+  for (let i=0;i<plan.b;i++){ for (let j=0;j<nT;j++) box(x, j*pl, pw, pl); x += pw; }
+  for (let i=0;i<plan.a;i++){ for (let j=0;j<nS;j++) box(x, j*pw, pl, pw); x += pl; }
+  return s + '</svg>';
+}
+function loadGroups(){
+  const g = [];
+  const add = (key, label, count)=>{ if (count) g.push({key, label, count}); };
+  const t = tree(false);
+  t.forEach(node=>{
+    node.dels.forEach(v=>{ const cur = (state.cur.items.length && state.cur.delivery===v.del && state.cur.dest===node.dest) ? 1 : 0;
+      if (v.del) add('d:'+v.del, `Delivery ${v.del}${node.dest?' · '+node.dest:''}`, v.idx.length + cur); });
+    if (node.dest){ const cur = (state.cur.items.length && state.cur.dest===node.dest) ? 1 : 0; add('t:'+node.dest, `Destino ${node.dest} (todo)`, allIdx(node).length + cur); }
+  });
+  if (state.cur.items.length && state.cur.delivery && !g.some(x=>x.key==='d:'+state.cur.delivery)) add('d:'+state.cur.delivery, `Delivery ${state.cur.delivery} (en curso)`, 1);
+  return g;
+}
+let ldCache = null;
+function renderLoad(){
+  const s = state.load, k = loadCalc(); ldCache = k;
+  const groups = loadGroups();
+  $('ldFill').innerHTML = '<option value="">— Ninguno —</option>' + groups.map(g=>`<option value="${esc(g.key)}">${esc(g.label)} · ${g.count} tarima(s)</option>`).join('');
+  if (!groups.some(g=>g.key===s.fill) && s.fill){ s.fill = ''; }
+  if (!s.fill && groups.length) s.fill = groups[0].key;
+  $('ldFill').value = s.fill;
+  const sel = groups.find(g=>g.key===s.fill), filled = sel ? sel.count : 0;
+  const pat = [k.plan.c?`${k.plan.c} bloque(s) cruzados de 4`:'', k.plan.b?`${k.plan.b} fila(s) volteadas de ${k.plan.nT}`:'', k.plan.a?`${k.plan.a} fila(s) derechas de ${k.plan.nS}`:''].filter(Boolean).join(' + ') || 'no cabe ninguna';
+  const floorFree = Math.max(0, k.plan.L - k.plan.used);
+  $('ldRes').innerHTML = `<div><div class="ldbig">${k.total}<small>tarimas</small></div></div>
+    <div class="ldsub grow">${esc(EQUIP.find(e=>e.id===s.eq).name)} · tarima ${s.PL}×${s.PW} in<br>
+      Piso: <b>${k.plan.total} lugares</b> (${esc(pat)})${k.levels>1?` · <b>doble estiba</b>`:''}${k.why?` · ${esc(k.why)}`:''}<br>
+      Derechas: <b>${k.straight}</b> · Volteadas: <b>${k.turned}</b> · Sobran ~${Math.floor(floorFree)} in al fondo${k.byWeight!=null&&k.byWeight<k.plan.total*k.levels?`<br>Limitado por peso a <b>${k.byWeight}</b> tarimas`:''}</div>
+    <div class="ldsvg">${loadSvg(k.plan, Math.min(filled, k.plan.total), k.levels)}</div>`;
+  if (sel){
+    const cap = k.total || 1, cajas = Math.ceil(sel.count / cap), resto = cajas*cap - sel.count;
+    $('ldFillTxt').innerHTML = sel.count <= cap
+      ? `<span><b>${sel.count}</b> de <b>${k.total}</b> lugares (${Math.round(sel.count/cap*100)}%) · faltan <b>${k.total-sel.count}</b> para llenar la caja</span>`
+      : `<span><b>${sel.count}</b> tarimas = <b>${cajas}</b> cajas; la última lleva ${sel.count-(cajas-1)*cap} (quedan ${resto} lugares)</span>`;
+  } else $('ldFillTxt').textContent = 'Elige un delivery o destino para ver cuánto llena la caja.';
+  save();
+}
+function syncLoadInputs(){
+  const s = state.load;
+  $('ldEq').value = s.eq; $('ldPal').value = s.pal; $('ldMode').value = s.mode;
+  $('ldL').value = s.L; $('ldW').value = s.W; $('ldH').value = s.H; $('ldPL').value = s.PL; $('ldPW').value = s.PW;
+  $('ldPH').value = s.PH || ''; $('ldStack').value = String(s.stack||0); $('ldKg').value = s.kg || ''; $('ldMax').value = s.max || '';
+}
+$('ldEq').innerHTML = EQUIP.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('');
+$('ldEq').onchange = ()=>{ const e = EQUIP.find(x=>x.id===$('ldEq').value); Object.assign(state.load, {eq:e.id, L:e.L, W:e.W, H:e.H}); syncLoadInputs(); renderLoad(); renderClosed(); };
+$('ldPal').onchange = ()=>{ const v = $('ldPal').value; state.load.pal = v; if (v!=='custom'){ const [a,b] = v.split('x').map(Number); state.load.PL = a; state.load.PW = b; } syncLoadInputs(); renderLoad(); renderClosed(); };
+$('ldMode').onchange = ()=>{ state.load.mode = $('ldMode').value; renderLoad(); renderClosed(); };
+$('ldFill').onchange = ()=>{ state.load.fill = $('ldFill').value; renderLoad(); };
+[['ldL','L'],['ldW','W'],['ldH','H'],['ldPL','PL'],['ldPW','PW'],['ldPH','PH'],['ldKg','kg'],['ldMax','max']].forEach(([id,f])=>{
+  $(id).addEventListener('input', ()=>{ const v = parseFloat($(id).value) || 0;
+    if (['L','W','H'].includes(f)) state.load.eq = 'custom', $('ldEq').value = 'custom';
+    if (['PL','PW'].includes(f)) state.load.pal = 'custom', $('ldPal').value = 'custom';
+    state.load[f] = v; renderLoad(); });
+  $(id).addEventListener('change', renderClosed);
+});
+$('ldStack').onchange = ()=>{ state.load.stack = +$('ldStack').value; renderLoad(); renderClosed(); };
+function loadPill(n){ const k = ldCache || loadCalc(); if (!k.total) return ''; const cajas = Math.ceil(n/k.total);
+  return `<span class="ldpill">${n<=k.total ? `${n}/${k.total} en ${esc(EQUIP.find(e=>e.id===state.load.eq).name)}` : `${cajas} cajas`}</span>`; }
+
 /* ---------- TARIMA ---------- */
 function totals(p){
   const boxes = p.items.reduce((a,i)=>a+i.qty,0);
@@ -1103,7 +1260,7 @@ function treeHtml(done){
         const vi = views.push({type:'del', node:v, dest:node.dest}) - 1, vs = sumOf(v.idx);
         const vp = state.closed[v.idx[0]], vDate = vp.delClosedAt ? new Date(vp.delClosedAt).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}) : '';
         return `<div class="group ${v.del?'':'nodel'}">
-        <div class="group-h"><div><b>${v.del?ICON.truck+'Delivery '+esc(v.del):'Sin delivery'} ${done&&vDate?`<span class="badge">Cerrado ${vDate}</span>`:''}</b><span>${v.idx.length} tarima(s) · ${fmt(vs.boxes)} cajas · ${vs.parts} parte(s) · ${vs.batches} batch(es)${vs.pcs?' · '+fmt(vs.pcs)+' pzas':''}</span></div>
+        <div class="group-h"><div><b>${v.del?ICON.truck+'Delivery '+esc(v.del):'Sin delivery'} ${done&&vDate?`<span class="badge">Cerrado ${vDate}</span>`:''}</b><span>${v.idx.length} tarima(s) · ${fmt(vs.boxes)} cajas · ${vs.parts} parte(s) · ${vs.batches} batch(es)${vs.pcs?' · '+fmt(vs.pcs)+' pzas':''}${done?'':loadPill(v.idx.length)}</span></div>
         <div class="btns"><button class="btn ghost sm" data-act="copy" data-n="${vi}">${ICON.copy}Copiar</button><button class="btn pdf sm pdfbtn" data-act="pdf" data-n="${vi}">${ICON.pdf}PDF</button>
         ${done ? (!dClosed?`<button class="btn ghost sm" data-act="reopen" data-n="${vi}">Reabrir</button>`:'') : (v.del?`<button class="btn okb sm" data-act="close" data-n="${vi}">${ICON.check}Cerrar delivery</button>`:'')}</div></div>
         ${v.idx.map(k=>palletHtml(k, done)).join('')}</div>`;
@@ -1116,6 +1273,7 @@ function renderClosed(){
   $('closedList').innerHTML = treeHtml(false);
   $('doneList').innerHTML = treeHtml(true);
   $('doneList').classList.add('done');
+  if (typeof renderLoad==='function' && $('ldRes')) renderLoad();
 }
 function resetNumbering(){
   state.seq = 1;
@@ -1682,7 +1840,7 @@ if (!inClaudeView && 'serviceWorker' in navigator && (location.protocol === 'htt
   };
 }
 
-renderHeader(); renderParts(); renderCtypeSelect(); render(); renderStd(); show();
+renderHeader(); renderParts(); renderCtypeSelect(); syncLoadInputs(); render(); renderStd(); show();
 </script>
 </body>
 </html>
